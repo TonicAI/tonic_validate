@@ -201,7 +201,7 @@ def get_rag_response(question):
 
 # Score the responses
 scorer = ValidateScorer()
-run = scorer.score(benchmark, ask_rag)
+run = scorer.score(benchmark, get_rag_response)
 ```
 If you are manually logging the answers without using the callback, then you can provide the LLM answer via `llm_answer` when creating the `LLMResponse`.  
 ```python
@@ -236,7 +236,7 @@ def get_rag_response(question):
 
 # Score the responses
 scorer = ValidateScorer()
-run = scorer.score(benchmark, ask_rag)
+run = scorer.score(benchmark, get_rag_response)
 ```
 If you are manually logging the answers, then you can provide the LLM context via `llm_context_list` when creating the `LLMResponse`.  
 ```python
@@ -425,7 +425,7 @@ def get_rag_response(question):
 
 # Score the responses
 scorer = ValidateScorer()
-run = scorer.score(benchmark, ask_rag)
+run = scorer.score(benchmark, get_rag_response)
 ```
 
 ##### Running the Scorer with manual logging

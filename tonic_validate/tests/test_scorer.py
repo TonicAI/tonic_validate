@@ -18,6 +18,7 @@ from tonic_validate.metrics import (
     DuplicationMetric,
     HateSpeechContentMetric,
     LatencyMetric,
+    NDCGMetric,
     RegexMetric,
     ResponseLengthMetric,
     RetrievalPrecisionMetric,
@@ -488,6 +489,60 @@ def test_retrieval_precision_metric(context, expected_score):
     )
     scorer = ValidateScorer([metric])
     check_run({metric.name: expected_score}, scorer, [llm_response])
+
+
+@pytest.mark.parametrize(
+    "context, expected_score",
+    [
+        # All relevant -> perfect NDCG
+        (["Ryan has a dog named Fido.", "Ryan's dog is named Fido."], 1.0),
+        # All irrelevant -> NDCG is 0
+        (["Ryan has a cat named Whiskers.", "Ryan's bird is named Polly"], 0.0),
+        # Single relevant context -> perfect NDCG
+        (["Ryan has a dog named Fido."], 1.0),
+        # Single irrelevant context -> NDCG is 0
+        (["Ryan has a cat named Whiskers."], 0.0),
+    ],
+)
+def test_ndcg_metric(context, expected_score):
+    metric = NDCGMetric()
+    benchmark = Benchmark(
+        questions=["What is the name of Ryan's dog?"],
+        answers=["Fido"],
+    )
+    llm_response = LLMResponse(
+        llm_answer="Fido",
+        llm_context_list=context,
+        benchmark_item=benchmark.items[0],
+    )
+    scorer = ValidateScorer([metric])
+    check_run({metric.name: expected_score}, scorer, [llm_response])
+
+
+def test_ndcg_compute_ndcg():
+    """Test the static compute_ndcg method directly with known values."""
+    import math
+
+    # All relevant
+    assert NDCGMetric.compute_ndcg([True, True, True]) == 1.0
+
+    # All irrelevant
+    assert NDCGMetric.compute_ndcg([False, False, False]) == 0.0
+
+    # Perfect ranking: relevant first, then irrelevant
+    assert NDCGMetric.compute_ndcg([True, False]) == 1.0
+
+    # Worst ranking: irrelevant first, then relevant
+    # DCG = 0/log2(2) + 1/log2(3) = 1/log2(3)
+    # IDCG = 1/log2(2) + 0/log2(3) = 1.0
+    expected = (1.0 / math.log2(3)) / 1.0
+    assert abs(NDCGMetric.compute_ndcg([False, True]) - expected) < 1e-9
+
+    # Mixed: [True, False, True] vs ideal [True, True, False]
+    dcg = 1.0 / math.log2(2) + 0.0 / math.log2(3) + 1.0 / math.log2(4)
+    idcg = 1.0 / math.log2(2) + 1.0 / math.log2(3) + 0.0 / math.log2(4)
+    expected = dcg / idcg
+    assert abs(NDCGMetric.compute_ndcg([True, False, True]) - expected) < 1e-9
 
 
 def check_perfect_score(run: Run):
